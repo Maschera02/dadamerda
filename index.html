@@ -58,7 +58,7 @@ body{background:#fff;color:var(--grigio);font-family:var(--font);display:flex;ju
 .col{width:78px;display:flex;flex-direction:column;align-items:center}
 .ico{display:block;width:54px;height:54px;margin-bottom:8px}
 
-/* ---------- marchio baro ---------- */
+/* ---------- cappello da somaro (chi lo porta si sceglie in CAPPELLO_SOMARO, nello script) ---------- */
 .cappello-foto{position:absolute;left:var(--c-x);top:var(--c-y);width:var(--c-w);height:var(--c-h);transform:rotate(22deg);transform-origin:50% 100%;pointer-events:none}
 .cappello-foto[hidden]{display:none}
 .cappello-foto svg,.cappello-nome svg{display:block;width:100%;height:100%;overflow:visible}
@@ -829,7 +829,13 @@ select.btn{
     });
     var best = null;
     ORDINE_CAT.forEach(function (c) { if (cat[c] && (!best || cat[c] > cat[best])) best = c; });
-    return { n: righe.length, attuale: attuale, record: record, cat: best, volte: best ? cat[best] : 0 };
+    /* punteggio più alto (a parità vale la partita più vecchia) e quante volte è uscita la categoria Farflung */
+    var max = null, dataMax = '', farflung = 0;
+    righe.forEach(function (r) {
+      if (max === null || r.t > max || (r.t === max && r.d < dataMax)) { max = r.t; dataMax = r.d; }
+      (r.c || []).forEach(function (c) { if (String(c).trim().toLowerCase() === 'farflung') farflung++; });
+    });
+    return { n: righe.length, attuale: attuale, record: record, cat: best, volte: best ? cat[best] : 0, max: max, dataMax: dataMax, farflung: farflung };
   }
   function giorniTxt(n) { return n + (n === 1 ? ' giorno' : ' giorni'); }
   function disegnaAltri() {
@@ -841,6 +847,8 @@ select.btn{
       var st = statistiche(p.nome);
       h += '<div class="box" style="--c:' + p.colore + '"><div class="scheda-testa"><i></i>' + nomeHtml(p.nome) + '</div>' +
         '<div class="dato"><span>Partite giocate</span><b>' + st.n + '</b></div>' +
+        '<div class="dato"><span>Punteggio più alto</span><b>' + (st.max === null ? '-' : st.max + ' km <small>(' + ddmm(giornoNum(st.dataMax)) + ')</small>') + '</b></div>' +
+        '<div class="dato"><span>Farflung fatti</span><b>' + st.farflung + '</b></div>' +
         '<div class="dato"><span>Streak</span><b>' + giorniTxt(st.attuale) + ' <small>(record ' + st.record + ')</small></b></div>' +
         '<div class="dato"><span>Più indovinata</span><b>' + (st.cat ? st.cat + ' <small>(' + st.volte + (st.volte === 1 ? ' volta' : ' volte') + ')</small>' : '-') + '</b></div></div>';
     });
