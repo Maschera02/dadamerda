@@ -188,6 +188,8 @@ select.btn{
 .btn.da-eliminare{--sh:var(--rosso)}
 .btn.da-eliminare::before{content:'\2715';position:absolute;left:16px;font-size:20px;color:var(--rosso)}
 .conferma{padding:0 26px;text-align:center}
+.riepilogo{margin:-4px 0 -2px;padding:0 24px;text-align:center;font:600 16px/1.3 var(--font);min-height:21px}
+.riepilogo.err{color:var(--rosso)}
 .conferma h2{font:700 22px/1.2 var(--font)}
 .conferma p{margin-top:10px;font:600 16px/1.35 var(--font)}
 #btnEliminaOk{--sh:var(--grigio);background:var(--rosso);color:#fff;font-weight:800}
@@ -326,6 +328,8 @@ select.btn{
       <div class="cal-sett" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
       <div class="cal-giorni" id="giorni"></div>
     </div>
+
+    <p class="riepilogo" id="riepilogo" aria-live="polite"></p>
 
     <button class="btn" id="btnOk" type="button">OK</button>
   </div>
@@ -477,11 +481,75 @@ select.btn{
         return j;
       }, function (err) {
         clearTimeout(timer);
-        if (err && err.name === 'AbortError') throw new Error('Il server non risponde, riprova tra poco');
+        if (err && err.name === 'AbortError') throw new Error('Il server non risponde. Controlla nella classifica se la partita è stata inserita prima di riprovare.');
         throw err;
       });
   }
 
+    /* ===== LAPIDE: dopo GIORNI_PER_LAPIDE giorni senza partite =====
+     Compare in basso a sinistra della foto del profilo e a destra del nome, in ogni schermata.
+     Chi non ha ancora nessuna partita non la riceve. */
+  var GIORNI_PER_LAPIDE = 4;
+
+  var LAPIDE_SVG = '<svg viewBox="0 0 36 44" aria-hidden="true" focusable="false">' +
+    '<path d="M7 40 V17 C7 9 12 4 18 4 C24 4 29 9 29 17 V40 Z" fill="#BCB9B1" stroke="#434343" stroke-width="3" stroke-linejoin="round"/>' +
+    '<path d="M18 13 V27 M12 18.5 H24" fill="none" stroke="#434343" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M2 40.5 H34" fill="none" stroke="#434343" stroke-width="3" stroke-linecap="round"/></svg>';
+
+  /* vero se l'ultima partita del giocatore risale ad almeno GIORNI_PER_LAPIDE giorni fa */
+  function haLapide(nome) {
+    if (!Array.isArray(DATI)) return false;
+    var ultima = '';
+    DATI.forEach(function (r) { if (r.g === nome && r.d > ultima) ultima = r.d; });
+    return !!ultima && giornoNum(oggi) - giornoNum(ultima) >= GIORNI_PER_LAPIDE;
+  }
+
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.avatar,.ico{position:relative}' +
+    '.lapide-foto{position:absolute;left:var(--l-x);top:var(--l-y);width:var(--l-w);height:var(--l-h);pointer-events:none}' +
+    '.lapide-foto[hidden]{display:none}' +
+    '.lapide-foto svg,.lapide-nome svg{display:block;width:100%;height:100%;overflow:visible}' +
+    '.avatar{--l-w:26px;--l-h:32px;--l-x:-3px;--l-y:36px}' +
+    '.ico{--l-w:20px;--l-h:24px;--l-x:-3px;--l-y:29px}' +
+    '.lapide-nome{display:inline-block;width:.8em;height:1em;margin-left:.3em;vertical-align:-.1em}' +
+    '.nome-somaro{position:relative;display:inline-block}' +
+    '</style>');
+  $('btnProfilo').insertAdjacentHTML('beforeend', '<span class="lapide-foto" id="lapideAvatar" hidden></span>');
+
+  /* nome: lapide a destra del testo (se c'è anche il cappello, restano nello stesso contenitore) */
+  var nomeHtmlBase = nomeHtml;
+  nomeHtml = function (nome) {
+    var base = nomeHtmlBase(nome);
+    if (!haLapide(nome)) return base;
+    var tomba = '<span class="lapide-nome" aria-hidden="true">' + LAPIDE_SVG + '</span>';
+    if (base.indexOf('<span class="nome-somaro">') === 0) {
+      return base.indexOf('<span class="cappello-nome"') >= 0
+        ? base.replace('<span class="cappello-nome"', tomba + '<span class="cappello-nome"')
+        : base.replace(/<\/span>$/, tomba + '</span>');
+    }
+    return '<span class="nome-somaro">' + base + tomba + '</span>';
+  };
+
+  /* foto del profilo in home */
+  var aggiornaAvatarBase = aggiornaAvatar;
+  aggiornaAvatar = function () {
+    aggiornaAvatarBase();
+    var t = $('lapideAvatar'), si = !!profilo && haLapide(profilo.nome);
+    t.hidden = !si;
+    t.innerHTML = si ? LAPIDE_SVG : '';
+  };
+
+  /* foto dei primi tre sul podio */
+  var disegnaPodioBase = disegnaPodio;
+  disegnaPodio = function () {
+    disegnaPodioBase();
+    var c = Array.isArray(DATI) ? classifica(DATI) : [];
+    for (var i = 1; i <= 3; i++) {
+      var r = c[i - 1] && c[i - 1].n ? c[i - 1] : null;
+      if (r && haLapide(r.p.nome)) $('ico' + i).insertAdjacentHTML('beforeend', '<span class="lapide-foto" aria-hidden="true">' + LAPIDE_SVG + '</span>');
+    }
+  };
+  
   /* ===== navigazione ===== */
   function vai(id) {
     if (id !== 'profili') modoElimina = false;
@@ -502,7 +570,7 @@ select.btn{
     t.textContent = testo;
     t.className = 'toast ' + (tipo || '') + ' visibile';
     clearTimeout(tTimer);
-    tTimer = setTimeout(function () { t.classList.remove('visibile'); }, 4000);
+    tTimer = setTimeout(function () { t.classList.remove('visibile'); }, tipo === 'err' ? 7000 : 4000);
   }
 
   /* ===== profili ===== */
@@ -848,7 +916,7 @@ select.btn{
       h += '<div class="box" style="--c:' + p.colore + '"><div class="scheda-testa"><i></i>' + nomeHtml(p.nome) + '</div>' +
         '<div class="dato"><span>Partite giocate</span><b>' + st.n + '</b></div>' +
         '<div class="dato"><span>Punteggio più alto</span><b>' + (st.max === null ? '-' : st.max + ' km <small>(' + ddmm(giornoNum(st.dataMax)) + ')</small>') + '</b></div>' +
-        '<div class="dato"><span>Farflung</span><b>' + st.farflung + '</b></div>' +
+        '<div class="dato"><span>Farflung fatti</span><b>' + st.farflung + '</b></div>' +
         '<div class="dato"><span>Streak</span><b>' + giorniTxt(st.attuale) + ' <small>(record ' + st.record + ')</small></b></div>' +
         '<div class="dato"><span>Più indovinata</span><b>' + (st.cat ? st.cat + ' <small>(' + st.volte + (st.volte === 1 ? ' volta' : ' volte') + ')</small>' : '-') + '</b></div></div>';
     });
@@ -892,7 +960,7 @@ select.btn{
     succ.addEventListener('click', function () { c.m++; if (c.m > 11) { c.m = 0; c.y++; } c.disegna(); });
     return c;
   }
-  var calIns = creaCalendario({ giorni: 'giorni', titolo: 'titoloMese', prec: 'mesePrec', succ: 'meseSucc' });
+  var calIns = creaCalendario({ giorni: 'giorni', titolo: 'titoloMese', prec: 'mesePrec', succ: 'meseSucc' }, function () { aggiornaRiepilogo(); });
   var calGiorno = creaCalendario({ giorni: 'giorniG', titolo: 'titoloMeseG', prec: 'mesePrecG', succ: 'meseSuccG' }, function (d) {
     giorno = d; chiudi(); disegnaGiorno();           // scelto il giorno: si chiude e si mostra subito
   });
@@ -902,6 +970,7 @@ select.btn{
   function apri() {
     ultimoFocus = document.activeElement;
     calIns.vai(oggi);
+    aggiornaRiepilogo();
     $('velo').classList.add('aperto');
     $('tendina').classList.add('aperta');
     setTimeout(function () { $('btnOk').focus({ preventScroll: true }); }, 300);
@@ -946,10 +1015,38 @@ select.btn{
     impostaTesto(cb.getData('text'));
   });
   $('link').addEventListener('input', function () { testo = this.value; });   // digitazione manuale
+  /* Memoria dei messaggi già inseriti (per profilo): serve a non rimettere nel campo, leggendo gli appunti,
+     la partita appena inviata, che negli appunti resta anche dopo l'invio. */
+  function firmaMessaggio(t) {
+    var id = (String(t).match(/farflung\.game\/s\/([a-zA-Z0-9]+)/i) || [])[1] || '';
+    var corpo = String(t).replace(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\*?/i, '').replace(/https?:\/\/\S+/g, '');
+    var cat = (corpo.match(/\b(Farflung|Elusive|Uncommon|Common|Rare|Miss)\b/gi) || []).map(function (c) { return c.toLowerCase(); }).join(',');
+    return id + '|' + cat;
+  }
+  function elencoInviati() { try { return JSON.parse(leggi('inviati')) || []; } catch (e) { return []; } }
+  function giaInviato(t) { return !!profilo && elencoInviati().indexOf(profilo.id + '#' + firmaMessaggio(t)) >= 0; }
+  function segnaInviato(t) {
+    if (!profilo) return;
+    var l = elencoInviati(), f = profilo.id + '#' + firmaMessaggio(t);
+    if (l.indexOf(f) < 0) l.push(f);
+    scrivi('inviati', JSON.stringify(l.slice(-60)));
+  }
+
+  /* Riga sotto il calendario: per chi e per quale giorno sta andando la partita (in rosso se quel giorno c'è già) */
+  function aggiornaRiepilogo() {
+    var el = $('riepilogo');
+    if (!profilo) { el.textContent = 'Scegli prima il tuo profilo'; el.className = 'riepilogo err'; return; }
+    var gia = Array.isArray(DATI) && attive().some(function (r) { return r.g === profilo.nome && r.d === calIns.sel; });
+    el.textContent = gia
+      ? profilo.nome + ' ha già una partita per questo giorno: scegli la data giusta'
+      : 'Partita di ' + profilo.nome + ' · ' + etichettaGiorno(calIns.sel);
+    el.className = 'riepilogo' + (gia ? ' err' : '');
+  }
+
   $('link').addEventListener('click', function () {
     if (testo || !navigator.clipboard || !navigator.clipboard.readText) return;
     navigator.clipboard.readText().then(function (t) {
-      if (messaggioValido(t || '')) impostaTesto(t);
+      if (messaggioValido(t || '') && !giaInviato(t)) impostaTesto(t);     // ignoro una partita già inserita
     }).catch(function () { /* permesso negato */ });
   });
 
@@ -969,6 +1066,7 @@ select.btn{
     api('invia', { giocatore: profilo.nome, link: testo, data: calIns.sel })
       .then(function (j) {
         esito = typeof j.messaggio === 'string' && j.messaggio ? j.messaggio : 'Partita inserita';
+        segnaInviato(testo);
         testo = ''; $('link').value = '';
         giorno = calIns.sel;
         if (Array.isArray(j.dati)) {                 // il server ha già rimandato i dati aggiornati
@@ -987,7 +1085,8 @@ select.btn{
         nascondiAttesa();
         var msg = String(err && err.message ? err.message : err).replace(/^Error:\s*/, '');
         if (err && err.name === 'TypeError') msg = 'Connessione non riuscita, riprova';
-        avviso(msg.length > 140 ? msg.slice(0, 140) + '…' : msg, 'err');
+        if (/già stata inserita/.test(msg)) segnaInviato(testo);     // è già nel foglio: non riproporla dagli appunti
+        avviso(msg.length > 190 ? msg.slice(0, 190) + '…' : msg, 'err');
       })
       .then(function () { btn.disabled = false; btn.textContent = 'OK'; });
   });
