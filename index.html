@@ -731,9 +731,10 @@ select.btn{
   function stato(el, testo) { el.innerHTML = '<div class="vuoto">' + testo + '</div>'; }
   var ERRORE = 'Non riesco a leggere i dati dal foglio.';
 
-  /* ----- podio (classifica generale) ----- */
+/* ----- podio (classifica del mese corrente) ----- */
   function disegnaPodio() {
-    var c = Array.isArray(DATI) ? classifica(DATI) : [];
+    var meseCorrente = oggi.slice(0, 7);
+    var c = Array.isArray(DATI) ? classifica(filtra(DATI, meseCorrente)) : [];
     for (var i = 1; i <= 3; i++) {
       var r = c[i - 1] && c[i - 1].n ? c[i - 1] : null;
       $('ico' + i).innerHTML = iconaSvg(r ? r.p.colore : COLORE_NEUTRO, 'ip' + i, 54) + (r ? cappelloFoto(r.p.nome) : '');
@@ -1567,17 +1568,99 @@ select.btn{
     t.innerHTML = si ? LAPIDE_SVG : '';
   };
 
-  /* foto dei primi tre sul podio */
+/* foto dei primi tre sul podio */
   var disegnaPodioBase = disegnaPodio;
   disegnaPodio = function () {
     disegnaPodioBase();
-    var c = Array.isArray(DATI) ? classifica(DATI) : [];
+    var meseCorrente = oggi.slice(0, 7);
+    var c = Array.isArray(DATI) ? classifica(filtra(DATI, meseCorrente)) : [];
     for (var i = 1; i <= 3; i++) {
       var r = c[i - 1] && c[i - 1].n ? c[i - 1] : null;
       if (r && haLapide(r.p.nome)) $('ico' + i).insertAdjacentHTML('beforeend', '<span class="lapide-foto" aria-hidden="true">' + LAPIDE_SVG + '</span>');
     }
   };
 
+/* ===== CORONA: al giocatore che ha vinto il mese precedente =====
+     Calcola il mese precedente rispetto a `oggi` (es. se oggi è 2026-12-04 -> 2026-11).
+     Mostra la corona ovunque compaia il nome o la foto/icona del vincitore:
+     - foto profilo (avatar) e nome in Home
+     - nomi nella lista profili, classifiche giornaliere, classifiche generali/mensili, chip andamento e schede Altri dati
+     - icone e nomi sul podio in Home */
+  var CORONA_SVG = '<svg viewBox="0 0 44 34" aria-hidden="true" focusable="false">' +
+    '<path d="M5 27 L8 10 L17 18 L22 6 L27 18 L36 10 L39 27 Z" fill="#FFBC00" stroke="#434343" stroke-width="3" stroke-linejoin="round"/>' +
+    '<circle cx="8" cy="8" r="2.6" fill="#FFBC00" stroke="#434343" stroke-width="2.2"/>' +
+    '<circle cx="22" cy="4" r="2.8" fill="#FFBC00" stroke="#434343" stroke-width="2.2"/>' +
+    '<circle cx="36" cy="8" r="2.6" fill="#FFBC00" stroke="#434343" stroke-width="2.2"/>' +
+    '<path d="M5 27 H39" stroke="#434343" stroke-width="3" stroke-linecap="round"/></svg>';
+
+  function mesePrecedenteIso() {
+    var parti = oggi.split('-');
+    var anno = +parti[0];
+    var meseIdx = +parti[1] - 2; // 0-based del mese precedente
+    if (meseIdx < 0) { meseIdx = 11; anno--; }
+    return anno + '-' + due(meseIdx + 1);
+  }
+
+  function vincitoreMesePrecedente() {
+    if (!Array.isArray(DATI)) return '';
+    var per = filtra(attive(), mesePrecedenteIso());
+    if (!per.length) return '';
+    var c = classifica(per);
+    if (!c.length || !c[0] || !c[0].n || c[0].km <= 0) return '';
+    return c[0].p.nome;
+  }
+
+  function haCorona(nome) {
+    var v = vincitoreMesePrecedente();
+    return !!v && String(v).toLowerCase() === String(nome).toLowerCase();
+  }
+
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.corona-foto{position:absolute;left:var(--cr-x);top:var(--cr-y);width:var(--cr-w);height:var(--cr-h);transform:rotate(-16deg);transform-origin:50% 100%;pointer-events:none;z-index:2}' +
+    '.corona-foto[hidden]{display:none}' +
+    '.corona-foto svg,.corona-nome svg{display:block;width:100%;height:100%;overflow:visible}' +
+    '.avatar{--cr-w:32px;--cr-h:25px;--cr-x:-6px;--cr-y:-12px}' +
+    '.ico{--cr-w:25px;--cr-h:20px;--cr-x:-6px;--cr-y:-10px}' +
+    '.corona-nome{display:inline-block;width:.95em;height:.75em;margin-left:.35em;vertical-align:-.04em;transform:rotate(-14deg);transform-origin:50% 100%}' +
+    '.btn .corona-nome{vertical-align:-.06em}' +
+    '</style>');
+
+  $('btnProfilo').insertAdjacentHTML('beforeend', '<span class="corona-foto" id="coronaAvatar" hidden></span>');
+
+  function coronaFoto(nome) {
+    return haCorona(nome) ? '<span class="corona-foto" aria-hidden="true">' + CORONA_SVG + '</span>' : '';
+  }
+
+  var nomeHtmlConCorona = nomeHtml;
+  nomeHtml = function (nome) {
+    var base = nomeHtmlConCorona(nome);
+    if (!haCorona(nome)) return base;
+    var corona = '<span class="corona-nome" aria-hidden="true">' + CORONA_SVG + '</span>';
+    if (base.indexOf('<span class="nome-somaro">') === 0) {
+      return base.replace(/<\/span>$/, corona + '</span>');
+    }
+    return '<span class="nome-somaro">' + base + corona + '</span>';
+  };
+
+  var aggiornaAvatarConCorona = aggiornaAvatar;
+  aggiornaAvatar = function () {
+    aggiornaAvatarConCorona();
+    var cr = $('coronaAvatar'), si = !!profilo && haCorona(profilo.nome);
+    cr.hidden = !si;
+    cr.innerHTML = si ? CORONA_SVG : '';
+  };
+
+  var disegnaPodioConCorona = disegnaPodio;
+  disegnaPodio = function () {
+    disegnaPodioConCorona();
+    var meseCorrente = oggi.slice(0, 7);
+    var c = Array.isArray(DATI) ? classifica(filtra(DATI, meseCorrente)) : [];
+    for (var i = 1; i <= 3; i++) {
+      var r = c[i - 1] && c[i - 1].n ? c[i - 1] : null;
+      if (r) $('ico' + i).insertAdjacentHTML('beforeend', coronaFoto(r.p.nome));
+    }
+  };
+  
   /* ===== avvio ===== */
   costruisciRisposte();
   aggiornaTotale();
