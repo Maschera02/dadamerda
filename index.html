@@ -1243,7 +1243,14 @@ select.btn{
     if (!messaggioValido(testo)) { $('link').focus(); return 'Incolla il link di Farflung'; }
     if (!numeroPartita(testo)) return 'Nel link non trovo il numero della partita (e=...)';
     for (var i = 0; i < 5; i++) {
-      if (!paeseCanonico(risposte[i].paese)) { riga(i).classList.add('invalida'); $('paese' + i).focus(); return "Risposta " + (i + 1) + ": scegli una nazione dall'elenco"; }
+      if (
+  risposte[i].paese.trim() &&
+  !paeseCanonico(risposte[i].paese)
+) {
+  riga(i).classList.add('invalida');
+  $('paese' + i).focus();
+  return "Risposta " + (i + 1) + ": nazione non valida";
+} }
       if (!risposte[i].cat) { $('cat' + i).focus(); return 'Risposta ' + (i + 1) + ': scegli la categoria'; }
     }
     if (punteggioMsg !== null && totaleKm() !== punteggioMsg) return 'Il totale (' + totaleKm() + ' km) non corrisponde al punteggio del messaggio (' + punteggioMsg + ' km)';
