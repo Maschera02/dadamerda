@@ -283,7 +283,7 @@ select.btn{
     <button class="btn partita" style="--sh:var(--verde)" id="btnInserisci" type="button">INSERISCI PARTITA</button>
 
     <div class="zona-podio">
-      <div class="podio" aria-label="Podio della classifica generale">
+      <div class="podio" aria-label="Podio della classifica mensile">
         <div class="col p2"><span class="ico" id="ico2"></span><span class="nome" id="nome2">-</span><div class="blocco"><span class="pos">2</span><span class="pt" id="pt2">-</span></div></div>
         <div class="col p1"><span class="ico" id="ico1"></span><span class="nome" id="nome1">-</span><div class="blocco"><span class="pos">1</span><span class="pt" id="pt1">-</span></div></div>
         <div class="col p3"><span class="ico" id="ico3"></span><span class="nome" id="nome3">-</span><div class="blocco"><span class="pos">3</span><span class="pt" id="pt3">-</span></div></div>
@@ -731,7 +731,7 @@ select.btn{
   function stato(el, testo) { el.innerHTML = '<div class="vuoto">' + testo + '</div>'; }
   var ERRORE = 'Non riesco a leggere i dati dal foglio.';
 
-/* ----- podio (classifica del mese corrente) ----- */
+  /* ----- podio (classifica del mese corrente) ----- */
   function disegnaPodio() {
     var meseCorrente = oggi.slice(0, 7);
     var c = Array.isArray(DATI) ? classifica(filtra(DATI, meseCorrente)) : [];
@@ -1308,10 +1308,17 @@ select.btn{
     if (!numeroPartita(testo)) return 'Nel link non trovo il numero della partita (e=...)';
     for (var i = 0; i < 5; i++) {
       var grezzo = String(risposte[i].paese || '').trim();
-      if (grezzo && !paeseCanonico(grezzo)) {
+      var pulito = norm(grezzo);
+      if (pulito && !paeseCanonico(grezzo)) {
         riga(i).classList.add('invalida');
         $('paese' + i).focus();
-        return "Risposta " + (i + 1) + ": nazione non valida (lasciarla vuota o scegliere dall'elenco)";
+        return "Risposta " + (i + 1) + ": nazione non valida ('" + grezzo + "') - lasciala vuota o scegli dall'elenco";
+      }
+      if (!pulito) {
+        risposte[i].paese = '';
+        var inp = $('paese' + i);
+        if (inp && inp.value) inp.value = '';
+        riga(i).classList.remove('invalida');
       }
       if (!risposte[i].cat) { $('cat' + i).focus(); return 'Risposta ' + (i + 1) + ': scegli la categoria'; }
     }
@@ -1568,7 +1575,7 @@ select.btn{
     t.innerHTML = si ? LAPIDE_SVG : '';
   };
 
-/* foto dei primi tre sul podio */
+  /* foto dei primi tre sul podio */
   var disegnaPodioBase = disegnaPodio;
   disegnaPodio = function () {
     disegnaPodioBase();
@@ -1580,7 +1587,7 @@ select.btn{
     }
   };
 
-/* ===== CORONA: al giocatore che ha vinto il mese precedente =====
+  /* ===== CORONA: al giocatore che ha vinto il mese precedente =====
      Calcola il mese precedente rispetto a `oggi` (es. se oggi è 2026-12-04 -> 2026-11).
      Mostra la corona ovunque compaia il nome o la foto/icona del vincitore:
      - foto profilo (avatar) e nome in Home
@@ -1660,7 +1667,7 @@ select.btn{
       if (r) $('ico' + i).insertAdjacentHTML('beforeend', coronaFoto(r.p.nome));
     }
   };
-  
+
   /* ===== avvio ===== */
   costruisciRisposte();
   aggiornaTotale();
