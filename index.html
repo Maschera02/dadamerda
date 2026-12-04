@@ -388,6 +388,16 @@ select.btn{
     <button class="btn" id="btnEliminaNo" type="button">ANNULLA</button>
   </div>
 
+  <div class="tendina" id="tendinaNazioni" role="dialog" aria-modal="true" aria-label="Conferma senza nazioni">
+    <div class="maniglia"></div>
+    <div class="conferma">
+      <h2 id="titoloNazioni">Sei sicuro di procedere senza specificare le nazioni?</h2>
+      <p>Le caselle vuote verranno salvate senza nazione.</p>
+    </div>
+    <button class="btn" id="btnNazioniOk" type="button" style="--sh:var(--grigio);background:var(--verde);color:#fff;font-weight:800">PROCEDI</button>
+    <button class="btn" id="btnNazioniNo" type="button">ANNULLA</button>
+  </div>
+
   <div class="attesa" id="attesa" role="alertdialog" aria-modal="true" aria-live="assertive" aria-label="Caricamento in corso">
     <div class="attesa-box"><div class="spinner" aria-hidden="true"></div><p id="attesaTesto">Invio in corso...</p></div>
   </div>
@@ -403,14 +413,14 @@ select.btn{
   /* ===== CONFIGURAZIONE ===== */
   var CONFIG = {
     // Indirizzo della web app di Apps Script (finisce con /exec). Lasciandolo vuoto la pagina mostra dati d'esempio.
-    urlApi: 'https://script.google.com/macros/s/AKfycbxeEFS8JBpL-viW8nKKItwqOLY2lW4SzEJNSRYcM9oKuQqtJNxMu1oAvWngyRDnHKeJ0g/exec'
+    urlApi: 'https://script.google.com/macros/s/AKfycbxQEfU1WmF48J0EwWwCmTIbh_tLLVkql2BwPoAF8ma7Vcq_5qRGlxFFmYoCDwatTm3HEg/exec'
   };
 
   /* I 5 profili: i nomi devono coincidere con "giocatoriValidi" di Code.gs */
   /* CAPPELLO DA SOMARO
      Scrivi qui il nome di chi lo porta (uguale a come compare nel gioco). Per toglierlo svuota l'elenco: []
      Per spostarlo cambia il nome, ad esempio ['Dada']. Puoi anche darlo a più persone: ['Angelo', 'Mene'] */
-  var CAPPELLO_SOMARO = [];
+  var CAPPELLO_SOMARO = ['Angelo'];
 
   var PROFILI = [
     { id: 'Angelo',   nome: 'Angelo',   colore: '#72CE5B' },   // verde
@@ -998,12 +1008,15 @@ select.btn{
     $('tendina').classList.add('aperta');
     setTimeout(function () { $('btnOk').focus({ preventScroll: true }); }, 300);
   }
+  var invioInAttesaConferma = false;
   function chiudi() {
+    invioInAttesaConferma = false;
     $('velo').classList.remove('aperto');
     $('tendina').classList.remove('aperta');
     $('tendinaGiocatore').classList.remove('aperta');
     $('tendinaElimina').classList.remove('aperta');
     $('tendinaGiorno').classList.remove('aperta');
+    $('tendinaNazioni').classList.remove('aperta');
     chiudiMenu();
     if (ultimoFocus && ultimoFocus.focus) ultimoFocus.focus({ preventScroll: true });
   }
@@ -1238,43 +1251,26 @@ select.btn{
   });
   document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.risp')) chiudiMenu(); });
 
-  /* controlli prima dell'invio: dice cosa manca (il server li rifà) */
-  function controlla() {
-    if (!messaggioValido(testo)) { $('link').focus(); return 'Incolla il link di Farflung'; }
-    if (!numeroPartita(testo)) return 'Nel link non trovo il numero della partita (e=...)';
-    for (var i = 0; i < 5; i++) {
-      if (
-  risposte[i].paese.trim() &&
-  !paeseCanonico(risposte[i].paese)
-) {
-  riga(i).classList.add('invalida');
-  $('paese' + i).focus();
-  return "Risposta " + (i + 1) + ": nazione non valida";
-}
-      if (!risposte[i].cat) { $('cat' + i).focus(); return 'Risposta ' + (i + 1) + ': scegli la categoria'; }
-    }
-    if (punteggioMsg !== null && totaleKm() !== punteggioMsg) return 'Il totale (' + totaleKm() + ' km) non corrisponde al punteggio del messaggio (' + punteggioMsg + ' km)';
-    return '';
+  function apriConfermaNazioni() {
+    invioInAttesaConferma = true;
+    $('tendina').classList.remove('aperta');
+    $('velo').classList.add('aperto');
+    $('tendinaNazioni').classList.add('aperta');
+    setTimeout(function () { $('btnNazioniNo').focus({ preventScroll: true }); }, 250);
   }
 
-  /* ===== invio a Code.gs ===== */
-  $('btnOk').addEventListener('click', function () {
-    var btn = this;
-    if (!profilo) {
-      chiudi(); disegnaProfili(); vai('profili');
-      avviso('Scegli prima il tuo profilo', 'err');
-      return;
-    }
-    var errore = controlla();
-    if (errore) { avviso(errore, 'err'); return; }
-
+  function eseguiInvioPartita() {
+    var btn = $('btnOk');
     var esito = '';
     btn.disabled = true; btn.textContent = 'INVIO...';
     mostraAttesa('Invio in corso...');
     api('invia', {
       giocatore: profilo.nome,
       link: testo,
-      risposte: risposte.map(function (r) { return { paese: paeseCanonico(r.paese), categoria: r.cat }; })
+      risposte: risposte.map(function (r) {
+        var grezzo = String(r.paese || '').trim();
+        return { paese: grezzo ? paeseCanonico(grezzo) : '', categoria: r.cat };
+      })
     })
       .then(function (j) {
         esito = typeof j.messaggio === 'string' && j.messaggio ? j.messaggio : 'Partita inserita';
@@ -1303,6 +1299,64 @@ select.btn{
         avviso(msg.length > 190 ? msg.slice(0, 190) + '…' : msg, 'err');
       })
       .then(function () { btn.disabled = false; btn.textContent = 'OK'; });
+  }
+
+  /* controlli prima dell'invio: la nazione è facoltativa, se compilata deve essere valida */
+  function controlla() {
+    if (!messaggioValido(testo)) { $('link').focus(); return 'Incolla il link di Farflung'; }
+    if (!numeroPartita(testo)) return 'Nel link non trovo il numero della partita (e=...)';
+    for (var i = 0; i < 5; i++) {
+      var grezzo = String(risposte[i].paese || '').trim();
+      if (grezzo && !paeseCanonico(grezzo)) {
+        riga(i).classList.add('invalida');
+        $('paese' + i).focus();
+        return "Risposta " + (i + 1) + ": nazione non valida (lasciarla vuota o scegliere dall'elenco)";
+      }
+      if (!risposte[i].cat) { $('cat' + i).focus(); return 'Risposta ' + (i + 1) + ': scegli la categoria'; }
+    }
+    if (punteggioMsg !== null && totaleKm() !== punteggioMsg) return 'Il totale (' + totaleKm() + ' km) non corrisponde al punteggio del messaggio (' + punteggioMsg + ' km)';
+    return '';
+  }
+
+  function mancanoNazioni() {
+    return risposte.some(function (r) { return !String(r.paese || '').trim(); });
+  }
+
+  /* ===== invio a Code.gs ===== */
+  $('btnOk').addEventListener('click', function () {
+    if (!profilo) {
+      chiudi(); disegnaProfili(); vai('profili');
+      avviso('Scegli prima il tuo profilo', 'err');
+      return;
+    }
+    var errore = controlla();
+    if (errore) { avviso(errore, 'err'); return; }
+
+    if (!invioInAttesaConferma && mancanoNazioni()) {
+      apriConfermaNazioni();
+      return;
+    }
+    invioInAttesaConferma = false;
+    eseguiInvioPartita();
+  });
+
+  $('btnNazioniNo').addEventListener('click', function () {
+    invioInAttesaConferma = false;
+    $('tendinaNazioni').classList.remove('aperta');
+    $('tendina').classList.add('aperta');
+    for (var i = 0; i < 5; i++) {
+      if (!String(risposte[i].paese || '').trim()) {
+        $('paese' + i).focus({ preventScroll: true });
+        break;
+      }
+    }
+  });
+
+  $('btnNazioniOk').addEventListener('click', function () {
+    invioInAttesaConferma = false;
+    $('tendinaNazioni').classList.remove('aperta');
+    $('tendina').classList.add('aperta');
+    eseguiInvioPartita();
   });
 
   /* ===== nuovo giocatore ===== */
