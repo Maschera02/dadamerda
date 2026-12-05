@@ -238,6 +238,15 @@ select.btn{
 @keyframes gira{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.5s}}
 
+/* ---------- password dei profili ---------- */
+.btn .lucchetto{position:absolute;right:14px;top:50%;width:.8em;height:.95em;transform:translateY(-50%);pointer-events:none}
+.btn .lucchetto svg{display:block;width:100%;height:100%}
+.btn.scelto .lucchetto{opacity:.7}
+.solo-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#passwordInput{background:#fff;padding:0 14px;font-size:22px;letter-spacing:.08em;cursor:text}
+#passwordInput::placeholder{color:var(--grigio);opacity:1;letter-spacing:0}
+#btnPasswordOk{--sh:var(--grigio);background:var(--verde);color:#fff;font-weight:800}
+
 /* ---------- avviso ---------- */
 .toast{
   position:absolute;top:22px;left:50%;transform:translate(-50%,-30px);z-index:20;opacity:0;visibility:hidden;
@@ -369,6 +378,16 @@ select.btn{
       <div class="cal-giorni" id="giorniG"></div>
     </div>
     <button class="btn" id="giornoOggi" type="button">OGGI</button>
+  </div>
+
+  <div class="tendina" id="tendinaPassword" role="dialog" aria-modal="true" aria-label="Password del profilo">
+    <div class="maniglia"></div>
+    <div class="conferma">
+      <h2 id="titoloPassword">Password</h2>
+      <p>Scrivi la password di questo profilo.</p>
+    </div>
+    <input class="btn" id="passwordInput" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="PASSWORD" aria-label="Password">
+    <button class="btn" id="btnPasswordOk" type="button">ENTRA</button>
   </div>
 
   <div class="tendina" id="tendinaGiocatore" role="dialog" aria-modal="true" aria-label="Nuovo giocatore">
@@ -656,22 +675,84 @@ select.btn{
     $('listaProfili').innerHTML = PROFILI.map(function (p) {
       var sel = !modoElimina && profilo && profilo.id === p.id;
       return '<button type="button" class="btn' + (sel ? ' scelto' : '') + (modoElimina ? ' da-eliminare' : '') + '" data-id="' + esc(p.id) + '"' +
-             (modoElimina ? '' : ' style="--sh:' + p.colore + '" aria-pressed="' + !!sel + '"') + '>' + nomeHtml(p.nome) + '</button>';
+             (modoElimina ? '' : ' style="--sh:' + p.colore + '" aria-pressed="' + !!sel + '"') + '>' + nomeHtml(p.nome) + (p.protetto ? LUCCHETTO_HTML : '') + '</button>';
     }).join('');
   }
   $('listaProfili').addEventListener('click', function (e) {
     var b = e.target.closest('[data-id]');
     if (!b) return;
     if (modoElimina) { apriElimina(b.getAttribute('data-id')); return; }
-    for (var i = 0; i < PROFILI.length; i++) if (PROFILI[i].id === b.getAttribute('data-id')) profilo = PROFILI[i];
-    scrivi('profilo', profilo.id);
+    var scelto = PROFILI.filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
+    if (!scelto) return;
+    if (scelto.protetto) { apriPassword(scelto); return; }       // profilo con password: prima la si chiede
+    scegliProfilo(scelto, '');
+  });
+  $('btnProfilo').addEventListener('click', function () { disegnaProfili(); vai('profili'); });
+
+  /* ===== password dei profili =====
+     Le password le scrivi tu nel foglio GIOCATORI, colonna C. Se la casella è vuota il profilo è libero.
+     La password non viene mai mandata alla pagina: la controlla Apps Script. Dopo l'accesso resta salvata
+     su questo dispositivo, così non va riscritta ogni volta. */
+  var LUCCHETTO_HTML = '<span class="lucchetto" aria-hidden="true"><svg viewBox="0 0 24 28" focusable="false">' +
+    '<path d="M7 13 V8.5 C7 5 9 3 12 3 C15 3 17 5 17 8.5 V13" fill="none" stroke="#434343" stroke-width="3" stroke-linecap="round"/>' +
+    '<rect x="3.5" y="12" width="17" height="13" rx="2" fill="#FFBC00" stroke="#434343" stroke-width="3"/>' +
+    '<circle cx="12" cy="18" r="2" fill="#434343"/></svg></span><span class="solo-sr">, con password</span>';
+  var profiloInAttesa = null;
+
+  function scegliProfilo(p, pw) {
+    profilo = p;
+    scrivi('profilo', p.id);
+    scrivi('pw', pw || '');
     aggiornaAvatar();
     disegnaGiorno();
     disegnaProfili();
-    avviso('Profilo: ' + profilo.nome, 'ok');
+    avviso('Profilo: ' + p.nome, 'ok');
     setTimeout(function () { vai('home'); }, 450);
-  });
-  $('btnProfilo').addEventListener('click', function () { disegnaProfili(); vai('profili'); });
+  }
+  /* esce dal profilo (password cambiata o non più valida) e torna alla scelta */
+  function uscitaProfilo() {
+    profilo = null;
+    scrivi('profilo', '');
+    scrivi('pw', '');
+    aggiornaAvatar();
+    disegnaGiorno();
+    chiudi();
+    disegnaProfili();
+    vai('profili');
+  }
+  function apriPassword(p) {
+    profiloInAttesa = p;
+    ultimoFocus = document.activeElement;
+    $('titoloPassword').textContent = 'Password di ' + p.nome;
+    $('passwordInput').value = '';
+    $('velo').classList.add('aperto');
+    $('tendinaPassword').classList.add('aperta');
+    setTimeout(function () { $('passwordInput').focus({ preventScroll: true }); }, 300);
+  }
+  function entra() {
+    var p = profiloInAttesa, pw = $('passwordInput').value, btn = $('btnPasswordOk');
+    if (!p) return;
+    if (!pw.trim()) { avviso('Scrivi la password', 'err'); $('passwordInput').focus(); return; }
+    btn.disabled = true;
+    mostraAttesa('Controllo la password...');
+    api('accedi', { nome: p.nome, password: pw })
+      .then(function () {
+        nascondiAttesa();
+        chiudi();
+        scegliProfilo(p, pw);
+      })
+      .catch(function (err) {
+        nascondiAttesa();
+        var msg = String(err && err.message ? err.message : err).replace(/^Error:\s*/, '');
+        if (err && err.name === 'TypeError') msg = 'Connessione non riuscita, riprova';
+        avviso(msg, 'err');
+        $('passwordInput').value = '';
+        $('passwordInput').focus();
+      })
+      .then(function () { btn.disabled = false; });
+  }
+  $('btnPasswordOk').addEventListener('click', entra);
+  $('passwordInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); entra(); } });
 
   /* ===== dati ===== */
   var DATI = null;            // null = in caricamento, 'errore', oppure array di partite
@@ -1018,6 +1099,7 @@ select.btn{
     $('tendinaElimina').classList.remove('aperta');
     $('tendinaGiorno').classList.remove('aperta');
     $('tendinaNazioni').classList.remove('aperta');
+    $('tendinaPassword').classList.remove('aperta');
     chiudiMenu();
     if (ultimoFocus && ultimoFocus.focus) ultimoFocus.focus({ preventScroll: true });
   }
@@ -1267,6 +1349,7 @@ select.btn{
     mostraAttesa('Invio in corso...');
     api('invia', {
       giocatore: profilo.nome,
+      password: leggi('pw') || '',
       link: testo,
       risposte: risposte.map(function (r) {
         var grezzo = String(r.paese || '').trim();
@@ -1297,6 +1380,8 @@ select.btn{
         var msg = String(err && err.message ? err.message : err).replace(/^Error:\s*/, '');
         if (err && err.name === 'TypeError') msg = 'Connessione non riuscita, riprova';
         if (/già stata inserita/.test(msg)) segnaInviato(testo);     // è già nel foglio: non riproporla dagli appunti
+        if (/Password errata/.test(msg)) { avviso('Password errata: rientra nel profilo', 'err'); uscitaProfilo(); return; }
+        if (/nazione non valida/i.test(msg) && mancanoNazioni()) msg += ' Apps Script non è aggiornato: pubblica una nuova versione di Code.gs.';
         avviso(msg.length > 190 ? msg.slice(0, 190) + '…' : msg, 'err');
       })
       .then(function () { btn.disabled = false; btn.textContent = 'OK'; });
@@ -1375,11 +1460,12 @@ select.btn{
   function impostaGiocatori(lista) {
     if (!Array.isArray(lista) || !lista.length) return;
     PROFILI = lista.map(function (g) {
-      return { id: g.nome, nome: g.nome, colore: /^#[0-9a-f]{6}$/i.test(g.colore || '') ? g.colore : COLORE_NEUTRO };
+      return { id: g.nome, nome: g.nome, colore: /^#[0-9a-f]{6}$/i.test(g.colore || '') ? g.colore : COLORE_NEUTRO, protetto: !!g.protetto };
     });
     PROFILI.forEach(function (p) { if (!(p.id in visibili)) visibili[p.id] = true; });
     var salvato = leggi('profilo');
     profilo = PROFILI.filter(function (p) { return p.id === salvato; })[0] || null;
+    if (profilo && profilo.protetto && !leggi('pw')) profilo = null;       // profilo con password: serve aver fatto l'accesso
     scrivi('giocatori', JSON.stringify(lista));
   }
 
