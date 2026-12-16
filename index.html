@@ -113,6 +113,10 @@ select.btn{
 /* risposte: stile "macchina da scrivere", colori delle categorie presi dal gioco */
 :root{--inchiostro:#2B2118;--tipo:'Courier Prime','Courier New',Courier,monospace}
 .pill{display:inline-block;max-width:100%;padding:4px 8px;border:2px solid var(--inchiostro);background:var(--k);color:var(--inchiostro);font:700 13px/1.15 var(--tipo);overflow-wrap:anywhere}
+.gr-bonus{margin:-4px 0 9px 52px}
+.gr-bonus:last-child{margin-bottom:0}
+.tag-bonus{display:inline-block;padding:3px 8px;border:2px solid var(--inchiostro);background:#FDF2D1;color:#7F5A00;font:700 11px/1 var(--tipo);letter-spacing:.06em;text-transform:uppercase}
+.totale small.bonus{color:#7F5A00;font-weight:700}
 .nascoste{padding:12px 14px;border-bottom:2px solid rgba(67,67,67,.2);text-align:center;font:600 14px/1.3 var(--font)}
 .gr-testa:last-child{margin-bottom:0}
 .risposte{display:flex;flex-direction:column;gap:12px}
@@ -243,6 +247,7 @@ select.btn{
 .btn .lucchetto svg{display:block;width:100%;height:100%}
 .btn.scelto .lucchetto{opacity:.7}
 .solo-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#profili .avviso-pw{margin:-14px 26px 22px;padding:10px 12px;border:3px solid var(--rosso);background:#fff;color:var(--rosso);text-align:center;font:600 14px/1.3 var(--font)}
 #passwordInput{background:#fff;padding:0 14px;font-size:22px;letter-spacing:.08em;cursor:text}
 #passwordInput::placeholder{color:var(--grigio);opacity:1;letter-spacing:0}
 #btnPasswordOk{--sh:var(--grigio);background:var(--verde);color:#fff;font-weight:800}
@@ -306,6 +311,7 @@ select.btn{
   <section class="view" id="profili" aria-label="Scelta profilo">
     <div class="barra"><button class="btn mini" type="button" data-vai="home">&#8249; HOME</button></div>
     <h1 class="titolo" id="titoloProfili">CHI SEI?</h1>
+    <p class="avviso-pw" id="avvisoPw" hidden>Le password non sono attive: Apps Script non è aggiornato. Pubblica una nuova versione di Code.gs.</p>
     <div class="lista" id="listaProfili"></div>
     <button class="btn nuovo" id="btnNuovoGiocatore" type="button">+ NUOVO GIOCATORE</button>
     <button class="btn nuovo" id="btnEsciElimina" type="button" hidden>ESCI DA ELIMINA</button>
@@ -467,6 +473,28 @@ select.btn{
   }
   function catInfo(id) { for (var i = 0; i < CATEGORIE.length; i++) if (CATEGORIE[i].id === id) return CATEGORIE[i]; return CATEGORIE[CATEGORIE.length - 1]; }
 
+  /* BONUS: combinazioni attuali. La percentuale non è più ricavabile dal link:
+     si riconosce confrontando punteggio, categorie e numero di asterischi del messaggio. */
+  var CONFIGURAZIONI_BONUS = [
+    { percentuale: 0,  stelle: 0, etichette: [] },
+    { percentuale: 5,  stelle: 1, etichette: ['tempo'] },
+    { percentuale: 10, stelle: 1, etichette: ['senza nomi'] },
+    { percentuale: 15, stelle: 2, etichette: ['senza nomi', 'tempo'] },
+    { percentuale: 20, stelle: 1, etichette: ['senza confini'] },
+    { percentuale: 25, stelle: 2, etichette: ['senza confini', 'tempo'] },
+    { percentuale: 30, stelle: 2, etichette: ['senza nomi', 'senza confini'] },
+    { percentuale: 35, stelle: 3, etichette: ['senza nomi', 'senza confini', 'tempo'] }
+  ];
+  function kmConBonus(km, bonus) { return Math.floor((km * (100 + (bonus || 0)) + 50) / 100); }
+  function dettagliEtichetteBonus(b) {
+    for (var i = 0; i < CONFIGURAZIONI_BONUS.length; i++) {
+      if (CONFIGURAZIONI_BONUS[i].percentuale === Number(b)) return CONFIGURAZIONI_BONUS[i].etichette;
+    }
+    return [];
+  }
+  function nomeBonus(b) { return dettagliEtichetteBonus(b).join(' + ') || 'nessuno'; }
+  function etichettaBonus(b) { return b ? nomeBonus(b) + ' · +' + b + '%' : ''; }
+
   /* LE 197 NAZIONI del gioco (193 dell'ONU + Vaticano, Palestina, Kosovo, Taiwan). Per aggiungerne o cambiarne una modifica questo elenco. */
   var PAESI = 'Afghanistan|Albania|Algeria|Andorra|Angola|Antigua and Barbuda|Argentina|Armenia|Australia|Austria|Azerbaijan|Bahamas|Bahrain|Bangladesh|Barbados|Belarus|Belgium|Belize|Benin|Bhutan|Bolivia|Bosnia and Herzegovina|Botswana|Brazil|Brunei|Bulgaria|Burkina Faso|Burundi|Cambodia|Cameroon|Canada|Cape Verde|Central African Republic|Chad|Chile|China|Colombia|Comoros|Congo|Costa Rica|Croatia|Cuba|Cyprus|Czechia|Denmark|Djibouti|Dominica|Dominican Republic|DR Congo|Ecuador|Egypt|El Salvador|Equatorial Guinea|Eritrea|Estonia|Eswatini|Ethiopia|Fiji|Finland|France|Gabon|Gambia|Georgia|Germany|Ghana|Greece|Grenada|Guatemala|Guinea|Guinea-Bissau|Guyana|Haiti|Honduras|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Ivory Coast|Jamaica|Japan|Jordan|Kazakhstan|Kenya|Kiribati|Kuwait|Kyrgyzstan|Laos|Latvia|Lebanon|Lesotho|Liberia|Libya|Liechtenstein|Lithuania|Luxembourg|Madagascar|Malawi|Malaysia|Maldives|Mali|Malta|Marshall Islands|Mauritania|Mauritius|Mexico|Micronesia|Moldova|Monaco|Mongolia|Montenegro|Morocco|Mozambique|Myanmar|Namibia|Nauru|Nepal|Netherlands|New Zealand|Nicaragua|Niger|Nigeria|North Korea|North Macedonia|Norway|Oman|Pakistan|Palau|Panama|Papua New Guinea|Paraguay|Peru|Philippines|Poland|Portugal|Qatar|Romania|Russia|Rwanda|Saint Kitts and Nevis|Saint Lucia|Saint Vincent and the Grenadines|Samoa|San Marino|Sao Tome and Principe|Saudi Arabia|Senegal|Serbia|Seychelles|Sierra Leone|Singapore|Slovakia|Slovenia|Solomon Islands|Somalia|South Africa|South Korea|South Sudan|Spain|Sri Lanka|Sudan|Suriname|Sweden|Switzerland|Syria|Tajikistan|Tanzania|Thailand|Timor-Leste|Togo|Tonga|Trinidad and Tobago|Tunisia|Turkey|Turkmenistan|Tuvalu|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|Vanuatu|Venezuela|Vietnam|Yemen|Zambia|Zimbabwe|Vatican City|Palestine|Kosovo|Taiwan'.split('|');
   /* altri modi di scrivere la stessa nazione: il valore è il nome ufficiale dell'elenco sopra */
@@ -558,7 +586,7 @@ select.btn{
         if (rnd() < 0.7) {
           var c = [], t = 0;
           for (var i = 0; i < 5; i++) { var k = cats[Math.floor(rnd() * 6)]; c.push(k); t += km[k]; }
-          out.push({ d: ds, g: p.nome, c: c, r: c.map(function () { return PAESI[Math.floor(rnd() * PAESI.length)]; }), t: t });
+          out.push({ d: ds, g: p.nome, b: 0, c: c, r: c.map(function () { return PAESI[Math.floor(rnd() * PAESI.length)]; }), t: t });
         }
       });
     }
@@ -669,6 +697,7 @@ select.btn{
 
   function disegnaProfili() {
     $('titoloProfili').textContent = modoElimina ? 'ELIMINA GIOCATORE' : 'CHI SEI?';
+    $('avvisoPw').hidden = passwordAttive || modoElimina;
     $('titoloProfili').style.color = modoElimina ? 'var(--rosso)' : '';
     $('btnNuovoGiocatore').hidden = modoElimina;
     $('btnEsciElimina').hidden = !modoElimina;
@@ -698,6 +727,7 @@ select.btn{
     '<rect x="3.5" y="12" width="17" height="13" rx="2" fill="#FFBC00" stroke="#434343" stroke-width="3"/>' +
     '<circle cx="12" cy="18" r="2" fill="#434343"/></svg></span><span class="solo-sr">, con password</span>';
   var profiloInAttesa = null;
+  var passwordAttive = true;      // falso se Apps Script non manda l'informazione "protetto" (versione vecchia)
 
   function scegliProfilo(p, pw) {
     profilo = p;
@@ -863,10 +893,11 @@ select.btn{
     box.innerHTML = nascoste + righe.map(function (r, k) {
       var tile = !possoVedere ? '' : (r.c || []).map(function (c, q) {
         var cat = idCategoria(c), paese = r.r && r.r[q] ? r.r[q] : cat;
-        return '<span class="pill" style="--k:' + catInfo(cat).colore + '" title="' + esc(cat) + ' (' + catInfo(cat).km + ' km)" aria-label="Risposta ' + (q + 1) + ': ' + esc(paese) + ', ' + esc(cat) + '">' + esc(paese) + '</span>';
+        return '<span class="pill" style="--k:' + catInfo(cat).colore + '" title="' + esc(cat) + ' (' + kmConBonus(catInfo(cat).km, r.b) + ' km)" aria-label="Risposta ' + (q + 1) + ': ' + esc(paese) + ', ' + esc(cat) + '">' + esc(paese) + '</span>';
       }).join('');
       return '<div class="gr" style="--c:' + colori[r.g] + '"><div class="gr-testa"><span class="pos">' + (k + 1) + '</span><i></i><span class="nome">' +
-        nomeHtml(r.g) + '</span><b>' + r.t + ' km</b></div>' + (tile ? '<div class="gr-cat">' + tile + '</div>' : '') + '</div>';
+        nomeHtml(r.g) + '</span><b>' + r.t + ' km</b></div>' +
+        (r.b ? '<div class="gr-bonus"><span class="tag-bonus">' + etichettaBonus(r.b) + '</span></div>' : '') + (tile ? '<div class="gr-cat">' + tile + '</div>' : '') + '</div>';
     }).join('');
   }
   $('giornoPrec').addEventListener('click', function () {
@@ -1015,12 +1046,12 @@ select.btn{
     var best = null;
     ORDINE_CAT.forEach(function (c) { if (cat[c] && (!best || cat[c] > cat[best])) best = c; });
     /* punteggio più alto (a parità vale la partita più vecchia) e quante volte è uscita la categoria Farflung */
-    var max = null, dataMax = '', farflung = 0;
+    var max = null, dataMax = '', bonusMax = 0, farflung = 0;
     righe.forEach(function (r) {
-      if (max === null || r.t > max || (r.t === max && r.d < dataMax)) { max = r.t; dataMax = r.d; }
+      if (max === null || r.t > max || (r.t === max && r.d < dataMax)) { max = r.t; dataMax = r.d; bonusMax = r.b || 0; }
       (r.c || []).forEach(function (c) { if (String(c).trim().toLowerCase() === 'farflung') farflung++; });
     });
-    return { n: righe.length, attuale: attuale, record: record, cat: best, volte: best ? cat[best] : 0, max: max, dataMax: dataMax, farflung: farflung };
+    return { n: righe.length, attuale: attuale, record: record, cat: best, volte: best ? cat[best] : 0, max: max, dataMax: dataMax, bonusMax: bonusMax, farflung: farflung };
   }
   function giorniTxt(n) { return n + (n === 1 ? ' giorno' : ' giorni'); }
   function disegnaAltri() {
@@ -1032,7 +1063,7 @@ select.btn{
       var st = statistiche(p.nome);
       h += '<div class="box" style="--c:' + p.colore + '"><div class="scheda-testa"><i></i>' + nomeHtml(p.nome) + '</div>' +
         '<div class="dato"><span>Partite giocate</span><b>' + st.n + '</b></div>' +
-        '<div class="dato"><span>Punteggio più alto</span><b>' + (st.max === null ? '-' : st.max + ' km <small>(' + ddmm(giornoNum(st.dataMax)) + ')</small>') + '</b></div>' +
+        '<div class="dato"><span>Punteggio più alto</span><b>' + (st.max === null ? '-' : st.max + ' km <small>(' + ddmm(giornoNum(st.dataMax)) + (st.bonusMax ? ', ' + nomeBonus(st.bonusMax) : '') + ')</small>') + '</b></div>' +
         '<div class="dato"><span>Farflung fatti</span><b>' + st.farflung + '</b></div>' +
         '<div class="dato"><span>Streak</span><b>' + giorniTxt(st.attuale) + ' <small>(record ' + st.record + ')</small></b></div>' +
         '<div class="dato"><span>Più indovinata</span><b>' + (st.cat ? st.cat + ' <small>(' + st.volte + (st.volte === 1 ? ' volta' : ' volte') + ')</small>' : '-') + '</b></div></div>';
@@ -1122,23 +1153,56 @@ select.btn{
   /* "Incolla link": il testo copiato da Farflung è un messaggio con titolo, punteggio e link.
      Lo conservo intero e nel campo mostro solo un riassunto. */
   var testo = '';
+  var bonusPartita = 0;                    // percentuale riconosciuta dalle categorie, dal punteggio e dagli asterischi
+  var statoBonusPartita = 'ok';
   var punteggioMsg = null;                 // punteggio scritto nel messaggio (350 in "350/500 km"), se c'è
   function messaggioValido(t) { return /farflung\.game\/s\/[a-zA-Z0-9]+/i.test(t); }
-  /* numero della partita: è la parte e=59 del link, cresce di 1 ogni giorno (il giorno lo ricava Apps Script) */
-  function numeroPartita(t) { return (String(t).match(/[?&]e=(\d+)/) || [])[1] || ''; }
+  /* Numero della partita letto dal titolo condiviso, ad esempio 'Farflung #73'. */
+  function numeroPartita(t) { return (String(t).match(/Farflung\s*#\s*(\d+)/i) || [])[1] || ''; }
   function impostaTesto(t) {
     testo = (t || '').trim();
-    var m = testo.match(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km/i);
+    var m = testo.match(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\*{0,3}/i);
     $('link').value = m ? m[0] : testo.replace(/\s+/g, ' ').slice(0, 40);
     leggiMessaggio();
   }
-  /* dal messaggio ricavo il punteggio e, se ci sono scritte, le 5 categorie: precompilano i riquadri */
+  /* Dal messaggio ricavo punteggio, asterischi e categorie. I bonus vengono
+     identificati solo quando sono disponibili tutte e cinque le categorie. */
+  function aggiornaBonusDaCategorie() {
+    if (!testo || punteggioMsg === null) {
+      bonusPartita = 0;
+      statoBonusPartita = 'ok';
+      return;
+    }
+    if (!risposte.every(function (r) { return !!r.cat; })) {
+      bonusPartita = null;
+      statoBonusPartita = 'incompleto';
+      return;
+    }
+    var m = testo.match(/\d+\s*\/\s*500\s*km(\**)/i);
+    var stelle = m ? m[1].length : 0;
+    var candidati = CONFIGURAZIONI_BONUS.filter(function (config) {
+      if (config.stelle !== stelle) return false;
+      var somma = risposte.reduce(function (tot, r) {
+        return tot + kmConBonus(catInfo(r.cat).km, config.percentuale);
+      }, 0);
+      return somma === punteggioMsg;
+    });
+    if (candidati.length === 1) {
+      bonusPartita = candidati[0].percentuale;
+      statoBonusPartita = 'ok';
+    } else {
+      bonusPartita = null;
+      statoBonusPartita = candidati.length > 1 ? 'ambiguo' : 'non-riconosciuto';
+    }
+  }
   function leggiMessaggio() {
     var p = testo.match(/(\d+)\s*\/\s*500\s*km/i);
     punteggioMsg = p ? Number(p[1]) : null;
-    var corpo = testo.replace(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\*?/i, '').replace(/https?:\/\/\S+/g, '');
+    var corpo = testo.replace(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\*{0,3}/i, '').replace(/https?:\/\/\S+/g, '');
     var cat = corpo.match(/\b(Farflung|Elusive|Uncommon|Common|Rare|Miss)\b/gi) || [];
     if (cat.length === 5) cat.forEach(function (c, i) { risposte[i].cat = idCategoria(c); aggiornaRiga(i); });
+    aggiornaBonusDaCategorie();
+    aggiornaMenuKm();
     aggiornaTotale();
     aggiornaRiepilogo();
   }
@@ -1158,7 +1222,7 @@ select.btn{
      la partita appena inviata, che negli appunti resta anche dopo l'invio. */
   function firmaMessaggio(t) {
     var e = numeroPartita(t);
-    return e ? 'e' + e : ((String(t).match(/farflung\.game\/s\/([a-zA-Z0-9]+)/i) || [])[1] || '');
+    return e ? 'episodio-' + e : ((String(t).match(/farflung\.game\/s\/([a-zA-Z0-9]+)/i) || [])[1] || '');
   }
   function elencoInviati() { try { return JSON.parse(leggi('inviati')) || []; } catch (e) { return []; } }
   function giaInviato(t) { return !!profilo && elencoInviati().indexOf(profilo.id + '#' + firmaMessaggio(t)) >= 0; }
@@ -1174,7 +1238,7 @@ select.btn{
     var el = $('riepilogo');
     if (!profilo) { el.textContent = 'Scegli prima il tuo profilo'; el.className = 'riepilogo err'; return; }
     var e = numeroPartita(testo);
-    if (messaggioValido(testo) && !e) { el.textContent = 'Nel link non trovo il numero della partita (e=...)'; el.className = 'riepilogo err'; return; }
+    if (messaggioValido(testo) && !e) { el.textContent = 'Nel messaggio non trovo il numero della partita (Farflung #...)'; el.className = 'riepilogo err'; return; }
     el.textContent = e ? 'Partita n. ' + e + ' di ' + profilo.nome : 'Incolla il link di Farflung';
     el.className = 'riepilogo';
   }
@@ -1220,15 +1284,30 @@ select.btn{
     for (i = 0; i < 5; i++) h += rigaHtml(i);
     $('risposte').innerHTML = h;
     for (i = 0; i < 5; i++) { aggiornaRiga(i); $('paese' + i).value = risposte[i].paese; }
+    aggiornaMenuKm();
   }
-  function totaleKm() { return risposte.reduce(function (t, r) { return t + (r.cat ? catInfo(r.cat).km : 0); }, 0); }
+  function totaleKm() { return risposte.reduce(function (t, r) { return t + (r.cat ? kmConBonus(catInfo(r.cat).km, bonusPartita === null ? 0 : bonusPartita) : 0); }, 0); }
+  /* nei menù delle categorie i km seguono il bonus (es. con +10% Elusive vale 94 km) */
+  function aggiornaMenuKm() {
+    var voci = document.querySelectorAll('.menu-cat .opz');
+    for (var k = 0; k < voci.length; k++) {
+      var km = kmConBonus(catInfo(voci[k].getAttribute('data-cat')).km, bonusPartita === null ? 0 : bonusPartita);
+      voci[k].querySelector('.km').textContent = (km ? '+' : '') + km + ' km';
+    }
+  }
   function aggiornaTotale() {
     var t = totaleKm(), complete = risposte.every(function (r) { return r.cat; }), sm = '';
     if (punteggioMsg !== null) {
       var uguale = t === punteggioMsg;
       sm = '<small class="' + (complete && !uguale ? 'err' : '') + '">' + (complete && uguale ? 'come nel messaggio ✓' : 'nel messaggio: ' + punteggioMsg + ' km') + '</small>';
     }
-    $('totale').innerHTML = 'Totale <b>' + t + ' km</b>' + sm;
+    var bn = bonusPartita ? '<small class="bonus">Bonus: ' + nomeBonus(bonusPartita) + ' (+' + bonusPartita + '%)</small>' : '';
+    if (bonusPartita === null && testo && punteggioMsg !== null) {
+      var nota = statoBonusPartita === 'incompleto' ? 'Completa le 5 categorie per riconoscere i bonus' :
+        statoBonusPartita === 'ambiguo' ? 'Bonus non distinguibili: controlla le categorie' : 'Bonus non riconosciuto: controlla categorie e messaggio';
+      bn = '<small class="bonus err">' + nota + '</small>';
+    }
+    $('totale').innerHTML = 'Totale <b>' + t + ' km</b>' + bn + sm;
   }
 
   /* tendine (suggerimenti e categorie): ne tengo aperta una sola */
@@ -1317,7 +1396,7 @@ select.btn{
     if (opz) {
       var i = +opz.closest('.risp').getAttribute('data-i');
       risposte[i].cat = opz.getAttribute('data-cat');
-      aggiornaRiga(i); aggiornaTotale(); aggiornaRiepilogo(); chiudiMenu();
+      aggiornaRiga(i); aggiornaBonusDaCategorie(); aggiornaMenuKm(); aggiornaTotale(); aggiornaRiepilogo(); chiudiMenu();
       $('cat' + i).focus();
       return;
     }
@@ -1359,7 +1438,7 @@ select.btn{
       .then(function (j) {
         esito = typeof j.messaggio === 'string' && j.messaggio ? j.messaggio : 'Partita inserita';
         segnaInviato(testo);
-        testo = ''; $('link').value = ''; punteggioMsg = null;
+        testo = ''; $('link').value = ''; punteggioMsg = null; bonusPartita = 0;
         risposte = risposte.map(function () { return { paese: '', cat: '' }; });
         costruisciRisposte(); aggiornaTotale(); aggiornaRiepilogo();
         giorno = j.data || giorno;                     // il giorno lo ha ricavato il server dal numero della partita
@@ -1390,7 +1469,7 @@ select.btn{
   /* controlli prima dell'invio: la nazione è facoltativa, se compilata deve essere valida */
   function controlla() {
     if (!messaggioValido(testo)) { $('link').focus(); return 'Incolla il link di Farflung'; }
-    if (!numeroPartita(testo)) return 'Nel link non trovo il numero della partita (e=...)';
+    if (!numeroPartita(testo)) return 'Nel messaggio non trovo il numero della partita (Farflung #...)';
     for (var i = 0; i < 5; i++) {
       var grezzo = String(risposte[i].paese || '').trim();
       var pulito = norm(grezzo);
@@ -1407,7 +1486,10 @@ select.btn{
       }
       if (!risposte[i].cat) { $('cat' + i).focus(); return 'Risposta ' + (i + 1) + ': scegli la categoria'; }
     }
-    if (punteggioMsg !== null && totaleKm() !== punteggioMsg) return 'Il totale (' + totaleKm() + ' km) non corrisponde al punteggio del messaggio (' + punteggioMsg + ' km)';
+    aggiornaBonusDaCategorie();
+    if (punteggioMsg === null) return 'Nel messaggio non trovo il punteggio (ad esempio 395/500 km)';
+    if (bonusPartita === null) return statoBonusPartita === 'ambiguo' ? 'Non riesco a distinguere i bonus: controlla le 5 categorie.' : 'Non riesco a riconoscere i bonus: controlla le categorie e incolla il messaggio completo.';
+    if (totaleKm() !== punteggioMsg) return 'Il totale (' + totaleKm() + ' km) non corrisponde al punteggio del messaggio (' + punteggioMsg + ' km)';
     return '';
   }
 
@@ -1459,6 +1541,7 @@ select.btn{
   /* L'elenco dei giocatori vive nel foglio (così è uguale su ogni dispositivo) */
   function impostaGiocatori(lista) {
     if (!Array.isArray(lista) || !lista.length) return;
+    passwordAttive = lista.some(function (g) { return typeof g.protetto !== 'undefined'; });
     PROFILI = lista.map(function (g) {
       return { id: g.nome, nome: g.nome, colore: /^#[0-9a-f]{6}$/i.test(g.colore || '') ? g.colore : COLORE_NEUTRO, protetto: !!g.protetto };
     });
