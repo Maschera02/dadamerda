@@ -513,32 +513,89 @@ select.btn{
   function norm(t) {
     return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   }
-  var PAESI_N = PAESI.map(norm), ALIAS_N = {};
+  /* Nomi mostrati nell'interfaccia. Le chiavi restano i nomi inglesi ufficiali usati dal database. */
+  var NOMI_PAESI_IT = {
+    'Afghanistan':'Afghanistan', 'Albania':'Albania', 'Algeria':'Algeria', 'Andorra':'Andorra', 'Angola':'Angola',
+    'Antigua and Barbuda':'Antigua e Barbuda', 'Argentina':'Argentina', 'Armenia':'Armenia', 'Australia':'Australia', 'Austria':'Austria',
+    'Azerbaijan':'Azerbaigian', 'Bahamas':'Bahamas', 'Bahrain':'Bahrein', 'Bangladesh':'Bangladesh', 'Barbados':'Barbados',
+    'Belarus':'Bielorussia', 'Belgium':'Belgio', 'Belize':'Belize', 'Benin':'Benin', 'Bhutan':'Bhutan', 'Bolivia':'Bolivia',
+    'Bosnia and Herzegovina':'Bosnia ed Erzegovina', 'Botswana':'Botswana', 'Brazil':'Brasile', 'Brunei':'Brunei', 'Bulgaria':'Bulgaria',
+    'Burkina Faso':'Burkina Faso', 'Burundi':'Burundi', 'Cambodia':'Cambogia', 'Cameroon':'Camerun', 'Canada':'Canada',
+    'Cape Verde':'Capo Verde', 'Central African Republic':'Repubblica Centrafricana', 'Chad':'Ciad', 'Chile':'Cile', 'China':'Cina',
+    'Colombia':'Colombia', 'Comoros':'Comore', 'Congo':'Congo', 'Costa Rica':'Costa Rica', 'Croatia':'Croazia', 'Cuba':'Cuba',
+    'Cyprus':'Cipro', 'Czechia':'Cechia', 'Denmark':'Danimarca', 'Djibouti':'Gibuti', 'Dominica':'Dominica',
+    'Dominican Republic':'Repubblica Dominicana', 'DR Congo':'Repubblica Democratica del Congo', 'Ecuador':'Ecuador', 'Egypt':'Egitto',
+    'El Salvador':'El Salvador', 'Equatorial Guinea':'Guinea Equatoriale', 'Eritrea':'Eritrea', 'Estonia':'Estonia', 'Eswatini':'Eswatini',
+    'Ethiopia':'Etiopia', 'Fiji':'Figi', 'Finland':'Finlandia', 'France':'Francia', 'Gabon':'Gabon', 'Gambia':'Gambia',
+    'Georgia':'Georgia', 'Germany':'Germania', 'Ghana':'Ghana', 'Greece':'Grecia', 'Grenada':'Grenada', 'Guatemala':'Guatemala',
+    'Guinea':'Guinea', 'Guinea-Bissau':'Guinea-Bissau', 'Guyana':'Guyana', 'Haiti':'Haiti', 'Honduras':'Honduras', 'Hungary':'Ungheria',
+    'Iceland':'Islanda', 'India':'India', 'Indonesia':'Indonesia', 'Iran':'Iran', 'Iraq':'Iraq', 'Ireland':'Irlanda', 'Israel':'Israele',
+    'Italy':'Italia', 'Ivory Coast':"Costa d'Avorio", 'Jamaica':'Giamaica', 'Japan':'Giappone', 'Jordan':'Giordania',
+    'Kazakhstan':'Kazakistan', 'Kenya':'Kenya', 'Kiribati':'Kiribati', 'Kuwait':'Kuwait', 'Kyrgyzstan':'Kirghizistan', 'Laos':'Laos',
+    'Latvia':'Lettonia', 'Lebanon':'Libano', 'Lesotho':'Lesotho', 'Liberia':'Liberia', 'Libya':'Libia', 'Liechtenstein':'Liechtenstein',
+    'Lithuania':'Lituania', 'Luxembourg':'Lussemburgo', 'Madagascar':'Madagascar', 'Malawi':'Malawi', 'Malaysia':'Malaysia',
+    'Maldives':'Maldive', 'Mali':'Mali', 'Malta':'Malta', 'Marshall Islands':'Isole Marshall', 'Mauritania':'Mauritania',
+    'Mauritius':'Mauritius', 'Mexico':'Messico', 'Micronesia':'Micronesia', 'Moldova':'Moldavia', 'Monaco':'Monaco', 'Mongolia':'Mongolia',
+    'Montenegro':'Montenegro', 'Morocco':'Marocco', 'Mozambique':'Mozambico', 'Myanmar':'Myanmar', 'Namibia':'Namibia', 'Nauru':'Nauru',
+    'Nepal':'Nepal', 'Netherlands':'Paesi Bassi', 'New Zealand':'Nuova Zelanda', 'Nicaragua':'Nicaragua', 'Niger':'Niger',
+    'Nigeria':'Nigeria', 'North Korea':'Corea del Nord', 'North Macedonia':'Macedonia del Nord', 'Norway':'Norvegia', 'Oman':'Oman',
+    'Pakistan':'Pakistan', 'Palau':'Palau', 'Panama':'Panama', 'Papua New Guinea':'Papua Nuova Guinea', 'Paraguay':'Paraguay',
+    'Peru':'Perù', 'Philippines':'Filippine', 'Poland':'Polonia', 'Portugal':'Portogallo', 'Qatar':'Qatar', 'Romania':'Romania',
+    'Russia':'Russia', 'Rwanda':'Ruanda', 'Saint Kitts and Nevis':'Saint Kitts e Nevis', 'Saint Lucia':'Santa Lucia',
+    'Saint Vincent and the Grenadines':'Saint Vincent e Grenadine', 'Samoa':'Samoa', 'San Marino':'San Marino',
+    'Sao Tome and Principe':'São Tomé e Príncipe', 'Saudi Arabia':'Arabia Saudita', 'Senegal':'Senegal', 'Serbia':'Serbia',
+    'Seychelles':'Seychelles', 'Sierra Leone':'Sierra Leone', 'Singapore':'Singapore', 'Slovakia':'Slovacchia', 'Slovenia':'Slovenia',
+    'Solomon Islands':'Isole Salomone', 'Somalia':'Somalia', 'South Africa':'Sudafrica', 'South Korea':'Corea del Sud',
+    'South Sudan':'Sudan del Sud', 'Spain':'Spagna', 'Sri Lanka':'Sri Lanka', 'Sudan':'Sudan', 'Suriname':'Suriname',
+    'Sweden':'Svezia', 'Switzerland':'Svizzera', 'Syria':'Siria', 'Tajikistan':'Tagikistan', 'Tanzania':'Tanzania',
+    'Thailand':'Thailandia', 'Timor-Leste':'Timor Est', 'Togo':'Togo', 'Tonga':'Tonga', 'Trinidad and Tobago':'Trinidad e Tobago',
+    'Tunisia':'Tunisia', 'Turkey':'Turchia', 'Turkmenistan':'Turkmenistan', 'Tuvalu':'Tuvalu', 'Uganda':'Uganda',
+    'Ukraine':'Ucraina', 'United Arab Emirates':'Emirati Arabi Uniti', 'United Kingdom':'Regno Unito', 'United States':'Stati Uniti',
+    'Uruguay':'Uruguay', 'Uzbekistan':'Uzbekistan', 'Vanuatu':'Vanuatu', 'Venezuela':'Venezuela', 'Vietnam':'Vietnam',
+    'Yemen':'Yemen', 'Zambia':'Zambia', 'Zimbabwe':'Zimbabwe', 'Vatican City':'Città del Vaticano', 'Palestine':'Palestina',
+    'Kosovo':'Kosovo', 'Taiwan':'Taiwan'
+  };
+  function nomePaeseItaliano(paese) { return NOMI_PAESI_IT[paese] || paese; }
+  var PAESI_N = PAESI.map(norm), ALIAS_N = {}, NOMI_PAESI_IT_N = {};
   Object.keys(ALIAS).forEach(function (k) { ALIAS_N[norm(k)] = ALIAS[k]; });
-  /* nome ufficiale se quello che è scritto corrisponde a una nazione (anche con maiuscole o accenti diversi), altrimenti '' */
+  PAESI.forEach(function (p) { NOMI_PAESI_IT_N[norm(nomePaeseItaliano(p))] = p; });
+  /* Altri nomi italiani comunemente usati, oltre alla forma mostrata nei suggerimenti. */
+  [
+    ['Birmania', 'Myanmar'], ['Moldova', 'Moldova'], ['Repubblica del Congo', 'Congo'],
+    ['Repubblica Democratica del Congo', 'DR Congo'], ['Timor Est', 'Timor-Leste'],
+    ['Città del Vaticano', 'Vatican City'], ['Stati Uniti d America', 'United States'],
+    ['Gran Bretagna', 'United Kingdom'], ['Inghilterra', 'United Kingdom']
+  ].forEach(function (a) { NOMI_PAESI_IT_N[norm(a[0])] = a[1]; });
+  /* Restituisce il nome interno inglese, accettando sia la forma inglese sia quella italiana. */
   function paeseCanonico(scritto) {
     var n = norm(scritto);
     if (!n) return '';
     var i = PAESI_N.indexOf(n);
-    return i >= 0 ? PAESI[i] : (ALIAS_N[n] || '');
+    return i >= 0 ? PAESI[i] : (NOMI_PAESI_IT_N[n] || ALIAS_N[n] || '');
   }
-  /* nazioni da suggerire mentre si scrive: prima quelle che iniziano così, poi quelle che contengono le lettere */
-  function suggerisci(scritto, escluse) {
+  /* I suggerimenti si cercano in italiano; resta supportata anche la ricerca in inglese. */
+  function suggerisci(scritto) {
     var n = norm(scritto);
     if (!n) return [];
     var trovati = [];
+    function posizione(nome) {
+      var pos = nome.indexOf(n);
+      if (pos === 0) return 0;
+      if (nome.indexOf(' ' + n) >= 0) return 1;
+      return pos > 0 ? 2 : -1;
+    }
+    /* Le nazioni possono essere selezionate più volte: non escludiamo quelle già usate nelle altre risposte. */
     PAESI.forEach(function (p, i) {
-      if (escluse.indexOf(p) >= 0) return;
-      var pn = PAESI_N[i], pos = pn.indexOf(n);
-      if (pos === 0) trovati.push([0, p]);
-      else if (pn.indexOf(' ' + n) >= 0) trovati.push([1, p]);
-      else if (pos > 0) trovati.push([2, p]);
+      var posIt = posizione(norm(nomePaeseItaliano(p)));
+      var posEn = posizione(PAESI_N[i]);
+      var pos = posIt >= 0 ? posIt : posEn;
+      if (pos >= 0) trovati.push([pos, p]);
     });
     Object.keys(ALIAS_N).forEach(function (a) {
       var p = ALIAS_N[a];
-      if (a.indexOf(n) === 0 && escluse.indexOf(p) < 0 && !trovati.some(function (t) { return t[1] === p; })) trovati.push([0, p]);
+      if (a.indexOf(n) === 0 && !trovati.some(function (t) { return t[1] === p; })) trovati.push([0, p]);
     });
-    trovati.sort(function (x, y) { return x[0] - y[0] || (x[1] < y[1] ? -1 : 1); });
+    trovati.sort(function (x, y) { return x[0] - y[0] || (nomePaeseItaliano(x[1]) < nomePaeseItaliano(y[1]) ? -1 : 1); });
     return trovati.slice(0, 6).map(function (t) { return t[1]; });
   }
 
@@ -1283,7 +1340,7 @@ select.btn{
     var h = '', i;
     for (i = 0; i < 5; i++) h += rigaHtml(i);
     $('risposte').innerHTML = h;
-    for (i = 0; i < 5; i++) { aggiornaRiga(i); $('paese' + i).value = risposte[i].paese; }
+    for (i = 0; i < 5; i++) { aggiornaRiga(i); $('paese' + i).value = risposte[i].paese ? nomePaeseItaliano(paeseCanonico(risposte[i].paese) || risposte[i].paese) : ''; }
     aggiornaMenuKm();
   }
   function totaleKm() { return risposte.reduce(function (t, r) { return t + (r.cat ? kmConBonus(catInfo(r.cat).km, bonusPartita === null ? 0 : bonusPartita) : 0); }, 0); }
@@ -1328,12 +1385,11 @@ select.btn{
   var suggAttivo = 0;
   function mostraSugg(i) {
     var inp = $('paese' + i), ul = $('sugg' + i);
-    var usate = risposte.map(function (r) { return r.paese; }).filter(function (p, k) { return k !== i && p; });
-    var lista = suggerisci(inp.value, usate);
+    var lista = suggerisci(inp.value);
     chiudiMenu();
     if (!lista.length) return;
     ul.innerHTML = lista.map(function (p, k) {
-      return '<li role="option" id="s' + i + '-' + k + '" data-p="' + esc(p) + '"' + (k === 0 ? ' aria-selected="true"' : '') + '>' + esc(p) + '</li>';
+      return '<li role="option" id="s' + i + '-' + k + '" data-p="' + esc(p) + '"' + (k === 0 ? ' aria-selected="true"' : '') + '>' + esc(nomePaeseItaliano(p)) + '</li>';
     }).join('');
     ul.hidden = false; suggAttivo = 0;
     inp.setAttribute('aria-expanded', 'true'); inp.setAttribute('aria-activedescendant', 's' + i + '-0');
@@ -1341,7 +1397,7 @@ select.btn{
   }
   function scegliPaese(i, p) {
     risposte[i].paese = p;
-    $('paese' + i).value = p;
+    $('paese' + i).value = nomePaeseItaliano(p);
     riga(i).classList.remove('invalida');
     chiudiMenu();
     var succ = $('paese' + (i + 1));
@@ -1387,7 +1443,7 @@ select.btn{
       if (document.activeElement === inp) return;
       chiudiSugg(i);
       var c = paeseCanonico(inp.value);                          // scritto per intero (o con un altro nome): lo porto al nome ufficiale
-      if (c) { risposte[i].paese = c; inp.value = c; }
+      if (c) { risposte[i].paese = c; inp.value = nomePaeseItaliano(c); }
       riga(i).classList.toggle('invalida', !!inp.value.trim() && !c);
     }, 120);
   });
