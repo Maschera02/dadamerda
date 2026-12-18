@@ -474,7 +474,7 @@ select.btn{
   function catInfo(id) { for (var i = 0; i < CATEGORIE.length; i++) if (CATEGORIE[i].id === id) return CATEGORIE[i]; return CATEGORIE[CATEGORIE.length - 1]; }
 
   /* BONUS: combinazioni attuali. La percentuale non è più ricavabile dal link:
-     si riconosce confrontando punteggio, categorie e numero di asterischi del messaggio. */
+     si riconosce confrontando punteggio, categorie e numero di stelle (★) o vecchi asterischi (*). */
   var CONFIGURAZIONI_BONUS = [
     { percentuale: 0,  stelle: 0, etichette: [] },
     { percentuale: 5,  stelle: 1, etichette: ['tempo'] },
@@ -1210,7 +1210,7 @@ select.btn{
   /* "Incolla link": il testo copiato da Farflung è un messaggio con titolo, punteggio e link.
      Lo conservo intero e nel campo mostro solo un riassunto. */
   var testo = '';
-  var bonusPartita = 0;                    // percentuale riconosciuta dalle categorie, dal punteggio e dagli asterischi
+  var bonusPartita = 0;                    // percentuale riconosciuta da categorie, punteggio e stelle/asterischi
   var statoBonusPartita = 'ok';
   var punteggioMsg = null;                 // punteggio scritto nel messaggio (350 in "350/500 km"), se c'è
   function messaggioValido(t) { return /farflung\.game\/s\/[a-zA-Z0-9]+/i.test(t); }
@@ -1218,11 +1218,11 @@ select.btn{
   function numeroPartita(t) { return (String(t).match(/Farflung\s*#\s*(\d+)/i) || [])[1] || ''; }
   function impostaTesto(t) {
     testo = (t || '').trim();
-    var m = testo.match(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\*{0,3}/i);
+    var m = testo.match(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\s*[*★]*/i);
     $('link').value = m ? m[0] : testo.replace(/\s+/g, ' ').slice(0, 40);
     leggiMessaggio();
   }
-  /* Dal messaggio ricavo punteggio, asterischi e categorie. I bonus vengono
+  /* Dal messaggio ricavo punteggio, stelle/asterischi e categorie. I bonus vengono
      identificati solo quando sono disponibili tutte e cinque le categorie. */
   function aggiornaBonusDaCategorie() {
     if (!testo || punteggioMsg === null) {
@@ -1235,7 +1235,7 @@ select.btn{
       statoBonusPartita = 'incompleto';
       return;
     }
-    var m = testo.match(/\d+\s*\/\s*500\s*km(\**)/i);
+    var m = testo.match(/\d+\s*\/\s*500\s*km\s*([*★]*)/i);
     var stelle = m ? m[1].length : 0;
     var candidati = CONFIGURAZIONI_BONUS.filter(function (config) {
       if (config.stelle !== stelle) return false;
@@ -1255,7 +1255,7 @@ select.btn{
   function leggiMessaggio() {
     var p = testo.match(/(\d+)\s*\/\s*500\s*km/i);
     punteggioMsg = p ? Number(p[1]) : null;
-    var corpo = testo.replace(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\*{0,3}/i, '').replace(/https?:\/\/\S+/g, '');
+    var corpo = testo.replace(/Farflung\s*#\d+\s*[·•]\s*\d+\s*\/\s*500\s*km\s*[*★]*/i, '').replace(/https?:\/\/\S+/g, '');
     var cat = corpo.match(/\b(Farflung|Elusive|Uncommon|Common|Rare|Miss)\b/gi) || [];
     if (cat.length === 5) cat.forEach(function (c, i) { risposte[i].cat = idCategoria(c); aggiornaRiga(i); });
     aggiornaBonusDaCategorie();
